@@ -76,7 +76,17 @@ export function createEngine(topology: Topology): Engine {
 
   function tick(dt: number): TelemetryFrame {
     t += dt;
-    const primarySupplyC = topology.facility.waterPlant.primarySupplyC;
+
+    // Ambient coupling: rising outdoor dry-bulb raises primary supply linearly.
+    // Factor 0.6 keeps the effect physically plausible without destabilising
+    // existing tests (at EQUIP.ambient.dryBulbC = 25 the delta is 0).
+    const ambientDelta = Math.max(
+      0,
+      topology.facility.ambient.dryBulbC - EQUIP.ambient.dryBulbC,
+    );
+    const primarySupplyC =
+      EQUIP.waterPlant.primarySupplyC + ambientDelta * 0.6;
+    topology.facility.waterPlant.primarySupplyC = primarySupplyC;
     const throttleLimit = EQUIP.thermal.throttleLimitC;
 
     // 1–2: per-rack load factor, power, heat split.
