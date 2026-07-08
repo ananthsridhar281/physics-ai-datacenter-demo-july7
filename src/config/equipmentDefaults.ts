@@ -1,0 +1,17 @@
+export const EQUIP = {
+  rack: { gpuCount: 72, cpuCount: 36, nominalPowerKw: 132, liquidPowerKw: 115,
+          airPowerKw: 17, idleFraction: 0.12 },
+  tray: { perRack: 18, gpuCount: 4, cpuCount: 2 },
+  su:   { rackCount: 8, nominalPowerKw: 1056, conservativeFlowLpm: 1584, liquidOnlyFlowLpm: 1380 },
+  flow: { lpmPerKw: 1.5 },
+  coolant: { densityKgM3: 1030, cpKjKgK: 3.8 },
+  cdu: { capacityKw: 1300, supplySetpointC: 40, maxSetpointC: 45, approachC: 4,
+         hxEffectiveness: 0.9, externalHeadPsid: 35, secondaryLimitPsig: 72,
+         prvBar: 6, primaryMaxPsig: 100, primaryHxDpPsid: 20,
+         filterMicron: 25, filterDpAlarmPsid: 15 },
+  chemistry: { pH: 9.0, conductivityUScm: 20, turbidityNtu: 1.0 },
+  hydraulics: { rackBranchK: 0.0025, pumpHeadMaxPsid: 45, pumpKq: 0.00015 },
+  thermal: { rThetaDeviceToCoolant: 0.02, rackCapacitanceKjK: 45, throttleLimitC: 90 },
+  ambient: { dryBulbC: 25, wetBulbC: 18, dewPointC: 12, rhPct: 45 },
+  waterPlant: { dryCoolerApproachC: 6, primarySupplyC: 32 },
+} as const;
