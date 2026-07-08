@@ -9,6 +9,12 @@ import { DataHallScene } from './DataHallScene';
 import { SUScene } from './SUScene';
 import { RackScene } from './RackScene';
 import { GpuColdPlateView } from './GpuColdPlateView';
+import { Inspector } from './Inspector';
+import { TopologyGraph } from './TopologyGraph';
+import { ElectricalOneLine } from './ElectricalOneLine';
+import { CoolingPID } from './CoolingPID';
+import { TelemetryCharts } from './TelemetryCharts';
+import { AlarmTimeline } from './AlarmTimeline';
 
 const VIEW_TABS: { id: ActiveView; label: string }[] = [
   { id: '3d', label: '3D' },
@@ -165,6 +171,14 @@ export function App() {
                 <ActiveScene />
               </div>
             </>
+          ) : activeView === 'topology' ? (
+            <TopologyGraph />
+          ) : activeView === 'electrical' ? (
+            <ElectricalOneLine />
+          ) : activeView === 'pid' ? (
+            <CoolingPID />
+          ) : activeView === 'telemetry' ? (
+            <TelemetryCharts />
           ) : (
             <div className="flex h-full items-center justify-center text-slate-400">
               <span className="rounded-lg border border-dashed border-slate-300 px-8 py-6 text-sm">
@@ -174,21 +188,19 @@ export function App() {
           )}
         </main>
 
-        {/* Right dock — Inspector + AlarmTimeline stubs */}
+        {/* Right dock — Inspector + AlarmTimeline */}
         <aside className="flex w-64 shrink-0 flex-col border-l border-slate-200 bg-white">
           <div className="border-b border-slate-100 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
             Inspector
           </div>
-          <div className="flex-1 px-3 py-4 text-xs text-slate-400">
-            {/* Inspector panel — Task 18+ */}
-            Select an element to inspect.
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <Inspector />
           </div>
           <div className="border-t border-slate-100 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Alarm Timeline
+            Alarms
           </div>
-          <div className="h-40 px-3 py-4 text-xs text-slate-400">
-            {/* AlarmTimeline — Task 18+ */}
-            {alarmCount === 0 ? 'No active alarms.' : `${alarmCount} active alarm(s).`}
+          <div className="h-56 shrink-0 overflow-hidden border-t border-slate-50">
+            <AlarmTimeline />
           </div>
         </aside>
       </div>
