@@ -1,5 +1,4 @@
 import type { WorkloadProfile } from '../types/index';
-import { EQUIP } from '../config/equipmentDefaults';
 import { makeRng } from '../utils/seededRng';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -33,7 +32,7 @@ export function loadFactor(profile: WorkloadProfile, tSec: number, rackSeed: num
       // rackSeed decides active (~40%) vs idle.
       const rng = makeRng(rackSeed * 1000 + 3);
       const active = rng() < 0.4;
-      if (!active) return EQUIP.rack.idleFraction;
+      if (!active) return 0.02;
       const rng2 = makeRng(rackSeed * 1000 + Math.floor(tSec / 60));
       return clamp(0.75 + 0.15 * Math.sin(tSec * 0.06) + 0.05 * (rng2() - 0.5), 0.6, 0.9);
     }
@@ -62,6 +61,8 @@ export function loadFactor(profile: WorkloadProfile, tSec: number, rackSeed: num
       return 1.0;
     case 'idle':
     default:
-      return EQUIP.rack.idleFraction;
+      // Near-zero incremental load: the rack still draws its idle baseline
+      // power (P_idle) in the power model, so the load factor here is ~0.
+      return 0.02;
   }
 }
