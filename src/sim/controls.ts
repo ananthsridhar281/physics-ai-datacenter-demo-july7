@@ -1,74 +1,125 @@
-export interface PidConfig { kp: number; ki: number; kd: number; min: number; max: number; }
+// ──────────────────────────────────────────────────────────────
+// PID Controller
+// ──────────────────────────────────────────────────────────────
 
-/**
- * Create a stateful PID controller. Call `pid(setpoint, actual, dt)` each tick;
- * returns the clamped actuator command. Integral anti-windup: the integral term
- * is only accumulated while the *unclamped* output is within [min,max] (clamp
- * back-calculation), preventing wind-up when saturated.
- */
-export function makePid(cfg: PidConfig): (setpoint: number, actual: number, dt: number) => number {
-  let integral = 0;
-  let prevErr = 0;
-  let hasPrev = false;
-  return function pid(setpoint: number, actual: number, dt: number): number {
-    const err = setpoint - actual;
-    const deriv = hasPrev && dt > 0 ? (err - prevErr) / dt : 0;
-    // tentative integral
-    const tentativeIntegral = integral + err * dt;
-    const rawWithTentative = cfg.kp * err + cfg.ki * tentativeIntegral + cfg.kd * deriv;
-    // anti-windup: only integrate if not driving further into saturation
-    if (rawWithTentative > cfg.max && err > 0) {
-      // saturated high, don't wind up further
-    } else if (rawWithTentative < cfg.min && err < 0) {
-      // saturated low, don't wind up further
-    } else {
-      integral = tentativeIntegral;
-    }
-    const raw = cfg.kp * err + cfg.ki * integral + cfg.kd * deriv;
-    prevErr = err;
-    hasPrev = true;
-    return Math.max(cfg.min, Math.min(cfg.max, raw));
-  };
+export interface PidCfg {
+  kp: number;
+  ki: number;
+  kd: number;
+  min: number;
+  max: number;
 }
 
 /**
- * Pump-speed feedforward: base 20% plus up to 80% proportional to IT load
- * fraction. Gives the PID a good starting point before trimming.
+ * Creates a stateful PID controller function.
+ * Anti-windup: integral is backed out when output saturates.
+ */
+export function makePid(cfg: PidCfg): (setpoint: number, actual: number, dt: number) => number {
+  let integral = 0;
+  let prevErr = 0;
+  return (setpoint: number, actual: number, dt: number): number => {
+    const err = setpoint - actual;
+    integral += err * dt;
+    const deriv = (err - prevErr) / dt;
+    prevErr = err;
+    let u = cfg.kp * err + cfg.ki * integral + cfg.kd * deriv;
+    if (u > cfg.max) {
+      u = cfg.max;
+      integral -= err * dt; // anti-windup
+    }
+    if (u < cfg.min) {
+      u = cfg.min;
+      integral -= err * dt; // anti-windup
+    }
+    return u;
+  };
+}
+
+// ──────────────────────────────────────────────────────────────
+// Feedforward (pump speed from IT load)
+// ──────────────────────────────────────────────────────────────
+
+/**
+ * Simple feedforward: maps IT load fraction to pump speed %.
+ * Returns 20–100 % speed proportional to itLoadKw / nominalKw.
  */
 export function feedforward(itLoadKw: number, nominalKw: number): number {
   return 20 + 80 * Math.min(1, itLoadKw / nominalKw);
 }
 
+// ──────────────────────────────────────────────────────────────
+// Pump Failover FSM
+// ──────────────────────────────────────────────────────────────
+
 export type PumpFsmState = 'active' | 'failing_over' | 'backup_active';
-export interface PumpFsm { state: PumpFsmState; tInState: number; tSinceFault?: number; }
+
+export interface PumpFsm {
+  state: PumpFsmState;
+  tInState: number;
+  tSinceFault?: number;
+}
 
 /**
- * Pump failover state machine. On a fault, `active` → `failing_over`, then after
- * >= 2 s since the fault → `backup_active`. `tSinceFault` tracks time since the
- * fault was first observed.
+ * One-step transition for the pump failover finite-state machine.
+ *   active       → (fault) → failing_over (tSinceFault = 0)
+ *   failing_over → (tSinceFault ≥ 2 s) → backup_active
+ *   backup_active: stays; accumulates tSinceFault for observability
  */
 export function pumpFailoverStep(fsm: PumpFsm, fault: boolean, dt: number): PumpFsm {
-  let { state, tInState } = fsm;
-  let tSinceFault = fsm.tSinceFault ?? 0;
+  const t = fsm.tInState + dt;
 
-  if (state === 'active') {
+  if (fsm.state === 'active') {
     if (fault) {
-      return { state: 'failing_over', tInState: 0, tSinceFault: dt };
+      return { state: 'failing_over', tInState: 0, tSinceFault: 0 };
     }
-    return { state: 'active', tInState: tInState + dt, tSinceFault: 0 };
+    return { ...fsm, tInState: t };
   }
 
-  if (state === 'failing_over') {
-    tSinceFault += dt;
+  if (fsm.state === 'failing_over') {
+    const tSinceFault = (fsm.tSinceFault ?? 0) + dt;
     if (tSinceFault >= 2) {
       return { state: 'backup_active', tInState: 0, tSinceFault };
     }
-    return { state: 'failing_over', tInState: tInState + dt, tSinceFault };
+    return { state: 'failing_over', tInState: t, tSinceFault };
   }
 
-  // backup_active: stay latched; freeze tSinceFault at the failover instant.
-  return { state: 'backup_active', tInState: tInState + dt, tSinceFault };
+  // backup_active: accumulate time for telemetry / alarm purposes
+  return { ...fsm, tInState: t, tSinceFault: (fsm.tSinceFault ?? 0) + dt };
 }
 
-/** CDU-group failover FSM: identical shape/behavior, used at the CDU-group level. */
-export const cduGroupFailoverStep = pumpFailoverStep;
+// ──────────────────────────────────────────────────────────────
+// CDU Group Failover FSM (analogous to pump failover)
+// ──────────────────────────────────────────────────────────────
+
+export type CduFsmState = 'active' | 'failing_over' | 'backup_active';
+
+export interface CduGroupFsm {
+  state: CduFsmState;
+  tInState: number;
+  tSinceFault?: number;
+}
+
+/**
+ * One-step transition for a CDU-group failover FSM.
+ * Analogous to pumpFailoverStep but operates on CDU groups.
+ */
+export function cduGroupFailoverStep(fsm: CduGroupFsm, fault: boolean, dt: number): CduGroupFsm {
+  const t = fsm.tInState + dt;
+
+  if (fsm.state === 'active') {
+    if (fault) {
+      return { state: 'failing_over', tInState: 0, tSinceFault: 0 };
+    }
+    return { ...fsm, tInState: t };
+  }
+
+  if (fsm.state === 'failing_over') {
+    const tSinceFault = (fsm.tSinceFault ?? 0) + dt;
+    if (tSinceFault >= 2) {
+      return { state: 'backup_active', tInState: 0, tSinceFault };
+    }
+    return { state: 'failing_over', tInState: t, tSinceFault };
+  }
+
+  return { ...fsm, tInState: t, tSinceFault: (fsm.tSinceFault ?? 0) + dt };
+}
