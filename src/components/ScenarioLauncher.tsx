@@ -6,10 +6,11 @@
  */
 
 import { useState } from 'react';
-import { Play, Pause, RotateCcw, CheckCircle, XCircle, ChevronDown } from 'lucide-react';
+import { Play, Pause, RotateCcw, CheckCircle, XCircle, ChevronDown, Download } from 'lucide-react';
 import { useStore } from '../state/store';
 import type { LiveScenarioResult } from '../state/store';
 import { SCENARIOS } from '../config/scenarios';
+import { exportScenarioLog } from '../utils/export';
 
 // ── Time-scale options ────────────────────────────────────────────────────────
 const TIME_SCALES = [1, 2, 5, 10] as const;
@@ -300,6 +301,28 @@ export function ScenarioLauncher() {
             <span className={`text-[10px] font-bold ${scenarioResult.verdict === 'pass' ? 'text-ok' : 'text-fault'}`}>
               {scenarioResult.verdict.toUpperCase()}
             </span>
+          </div>
+        )}
+
+        {/* Export buttons (only when a result is available) */}
+        {scenarioResult && (
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => exportScenarioLog(scenarioResult, 'csv')}
+              title="Export CSV"
+              className="flex items-center gap-0.5 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors"
+            >
+              <Download size={10} />
+              CSV
+            </button>
+            <button
+              onClick={() => exportScenarioLog(scenarioResult, 'json')}
+              title="Export JSON"
+              className="flex items-center gap-0.5 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors"
+            >
+              <Download size={10} />
+              JSON
+            </button>
           </div>
         )}
 
