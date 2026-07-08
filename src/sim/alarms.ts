@@ -31,7 +31,7 @@ export function evaluateAlarm(prev: Alarm | null, candidate: AlarmCandidate, t: 
     // stay active until we drop below (threshold - hysteresis)
     active = measured >= threshold - HYSTERESIS;
   } else {
-    active = measured > threshold;
+    active = measured >= threshold;
   }
 
   if (!active && !prev) {
