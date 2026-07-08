@@ -15,6 +15,8 @@ import { ElectricalOneLine } from './ElectricalOneLine';
 import { CoolingPID } from './CoolingPID';
 import { TelemetryCharts } from './TelemetryCharts';
 import { AlarmTimeline } from './AlarmTimeline';
+import { ControlPanel } from './ControlPanel';
+import { ScenarioLauncher } from './ScenarioLauncher';
 
 const VIEW_TABS: { id: ActiveView; label: string }[] = [
   { id: '3d', label: '3D' },
@@ -179,6 +181,8 @@ export function App() {
             <CoolingPID />
           ) : activeView === 'telemetry' ? (
             <TelemetryCharts />
+          ) : activeView === 'controls' ? (
+            <ControlPanel />
           ) : (
             <div className="flex h-full items-center justify-center text-slate-400">
               <span className="rounded-lg border border-dashed border-slate-300 px-8 py-6 text-sm">
@@ -205,14 +209,9 @@ export function App() {
         </aside>
       </div>
 
-      {/* ── Bottom bar — ScenarioLauncher stub ──────────────────────────────── */}
-      <footer className="flex h-10 shrink-0 items-center border-t border-slate-200 bg-white px-4">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Scenario Launcher
-        </span>
-        <span className="ml-3 text-xs text-slate-400">
-          — scenario controls coming in a later task
-        </span>
+      {/* ── Bottom bar — ScenarioLauncher ───────────────────────────────────── */}
+      <footer className="shrink-0 border-t border-slate-200 bg-white">
+        <ScenarioLauncher />
       </footer>
     </div>
   );
